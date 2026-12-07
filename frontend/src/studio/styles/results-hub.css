@@ -1,0 +1,158 @@
+/* ============================================================================
+   Kết quả & công việc (ResultsHub + SavedResultsView + TasksView)
+   Thiết kế theo hướng Operate Mode: phẳng, đằm, một trục căn thẳng 1120px,
+   không lồng thẻ cứng, không cắt cụt ở đáy màn hình, một màu nhấn thương hiệu.
+   ============================================================================ */
+
+/* 1. Khung cuộn duy nhất cho toàn bộ trang Kết quả & công việc (fix triệt để lỗi cắt đáy 84px) */
+.st-app .rh {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 68px 0 64px;
+  scrollbar-width: thin;
+}
+
+.st-app .rh-btn-primary {
+  background: var(--accent);
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(29, 102, 201, 0.22);
+}
+
+.st-app .rh-btn-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.st-app .is-spinning {
+  animation: rh-spin 0.8s linear infinite;
+}
+
+@keyframes rh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 4. Semantic hues dịu mắt dùng chung cho icon tile, tag mảnh & thanh phân bố */
+.st-app [data-hue] {
+  --hue: #1d66c9;
+  --hue-bg: #eef4fe;
+}
+.st-app [data-hue="amber"] {
+  --hue: #b45309;
+  --hue-bg: #fef3e2;
+}
+.st-app [data-hue="green"] {
+  --hue: #15803d;
+  --hue-bg: #eaf7ef;
+}
+.st-app [data-hue="violet"] {
+  --hue: #4338ca;
+  --hue-bg: #eef0fe;
+}
+.st-app [data-hue="red"] {
+  --hue: #b91c1c;
+  --hue-bg: #feecec;
+}
+.st-app [data-hue="slate"] {
+  --hue: #475569;
+  --hue-bg: #f1f5f9;
+}
+
+@keyframes sav-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* TasksView trong tab Đơn từ */
+.st-app .tsk-root {
+  display: grid;
+  gap: 16px;
+}
+
+.st-app .tsk-root .tsk-card {
+  padding: 18px 20px;
+}
+
+/* Modal xem/sửa Câu trả lời đã lưu */
+.st-app .sav-q {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.st-app .sav-edit {
+  width: 100%;
+  min-height: 280px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass-strong);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  resize: vertical;
+}
+
+.st-app .sav-cites {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.st-app .sav-cites small {
+  display: block;
+  margin: 4px 0 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.st-app .sav-msg {
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.st-app[data-theme="dark"] [data-hue] {
+  --hue: #8fb8f5;
+  --hue-bg: rgba(76, 143, 230, 0.16);
+}
+.st-app[data-theme="dark"] [data-hue="amber"] {
+  --hue: #f3ba75;
+  --hue-bg: rgba(240, 160, 79, 0.15);
+}
+.st-app[data-theme="dark"] [data-hue="green"] {
+  --hue: #73d9a4;
+  --hue-bg: rgba(56, 193, 114, 0.15);
+}
+.st-app[data-theme="dark"] [data-hue="violet"] {
+  --hue: #a7afff;
+  --hue-bg: rgba(114, 126, 245, 0.17);
+}
+.st-app[data-theme="dark"] [data-hue="red"] {
+  --hue: #f59797;
+  --hue-bg: rgba(235, 87, 87, 0.16);
+}
+.st-app[data-theme="dark"] [data-hue="slate"] {
+  --hue: #b3c1d4;
+  --hue-bg: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 1023px) {
+  .st-app .rh {
+    padding: 16px 0 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  
+  .st-app .is-spinning {
+    animation: none;
+  }
+}

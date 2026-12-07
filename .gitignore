@@ -1,56 +1,23 @@
-# Environment
 .env
-.env.*
-!.env.example
-
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
 .venv/
-venv/
-env/
-
-# Node.js
-node_modules/
-dist/
-build/
+backend/.venv/
+frontend/node_modules/
+frontend/dist/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
 .vite/
+.tmp/
+runtime-logs/
+data/postgres/volumes/
+data/qdrant/.lock
 
-# IDEs and editors
-.idea/
-.vscode/
-*.swp
-*.swo
+# Bản phát hành do scripts/dev/build-release.ps1 tạo
+release/
 
-# Operating systems
-.DS_Store
-Thumbs.db
-Desktop.ini
+# bản sao lưu dữ liệu khách (scripts/dev/backup.ps1)
+backups/
 
-# Logs
-*.log
-logs/
-*.log.*
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-
-# Runtime data
-uploads/
-storage/
-data/
-runtime/
-
-# Secrets and keys
-*.pem
-*.key
-*.p12
-*.pfx
-*.crt
-secrets/
+# tệp gốc của tài liệu người dùng (app/storage/source_files.py)
+data/files/
+backend/data/files/
