@@ -1,130 +1,182 @@
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError, registerUser, type RegisterResponse } from "../lib/api";
+import { useState, type FormEvent } from "react";
+import { api, ApiError } from "../lib/api";
 
-type RegisterFormProps = {
-  onRegistered: (user: RegisterResponse) => void;
-  onLogin: () => void;
-};
-
-type FormErrors = Partial<Record<"email" | "name" | "password", string>>;
-
-function validateForm(email: string, name: string, password: string): FormErrors {
-  const errors: FormErrors = {};
-  if (!/^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email.trim())) {
-    errors.email = "Vui lòng nhập email hợp lệ.";
-  }
-  if (!name.trim()) {
-    errors.name = "Vui lòng nhập họ và tên.";
-  } else if (name.trim().length > 100) {
-    errors.name = "Họ và tên không được vượt quá 100 ký tự.";
-  }
-  if (!password.trim()) {
-    errors.password = "Mật khẩu không được để trống.";
-  } else if (password.length < 8) {
-    errors.password = "Mật khẩu cần có ít nhất 8 ký tự.";
-  }
-  return errors;
+interface RegisterFormProps {
+  productMode?: boolean;
+  onCancel?: () => void;
+  onRegistered: (email: string) => void;
 }
 
-export default function RegisterForm({ onRegistered, onLogin }: RegisterFormProps) {
+export function RegisterForm({ productMode = false, onCancel, onRegistered }: RegisterFormProps) {
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [apiError, setApiError] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const submittingRef = useRef(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submittingRef.current) return;
-
-    const validationErrors = validateForm(email, name, password);
-    setErrors(validationErrors);
-    setApiError("");
-    if (Object.keys(validationErrors).length > 0) return;
-
-    submittingRef.current = true;
+    setError(null);
+    if (productMode && password !== confirmPassword) {
+      setError("Mật khẩu xác nhận chưa khớp.");
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const user = await registerUser({
+      await api.register({
         email: email.trim(),
-        name: name.trim(),
+        username: username.trim() || undefined,
+        display_name: displayName.trim() || undefined,
         password,
       });
-      onRegistered(user);
-    } catch (error) {
-      setApiError(
-        error instanceof ApiError
-          ? error.message
-          : "Đã xảy ra lỗi. Vui lòng thử lại.",
-      );
-      submittingRef.current = false;
+      onRegistered(email.trim());
+    } catch (cause) {
+      setError(productMode
+        ? cause instanceof ApiError && cause.status === 409
+          ? "Email hoặc tên người dùng đã được sử dụng."
+          : "Chưa thể tạo tài khoản lúc này. Vui lòng thử lại."
+        : cause instanceof ApiError ? cause.message : "Could not create the account. Try again.");
+    } finally {
       setIsSubmitting(false);
     }
   }
 
-  return (
-    <section className="register-card" aria-labelledby="register-title">
-      <div className="register-heading">
-        <span className="eyebrow">BẮT ĐẦU SỬ DỤNG</span>
-        <h1 id="register-title">Tạo tài khoản</h1>
-        <p>Đăng ký để tiếp tục với Multi-Agent RAG Orchestration.</p>
-      </div>
+  if (productMode) {
+    return (
+      <form className="register-form product-auth-form" onSubmit={(event) => void submit(event)} aria-busy={isSubmitting}>
+        <div className="product-auth-field">
+          <label htmlFor="register-email">Email</label>
+          <input
+            id="register-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </div>
 
-      <form className="register-form" onSubmit={handleSubmit} noValidate>
-        <label htmlFor="register-email">Email</label>
-        <input
-          autoComplete="email"
-          id="register-email"
-          name="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          aria-invalid={Boolean(errors.email)}
-          aria-describedby={errors.email ? "email-error" : undefined}
-          required
-        />
-        {errors.email && <span className="field-error" id="email-error">{errors.email}</span>}
+        <div className="product-auth-profile-fields">
+          <div className="product-auth-field">
+            <label htmlFor="register-username">Tên người dùng <span>(không bắt buộc)</span></label>
+            <input
+              id="register-username"
+              name="username"
+              autoComplete="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </div>
+          <div className="product-auth-field">
+            <label htmlFor="register-name">Họ tên <span>(không bắt buộc)</span></label>
+            <input
+              id="register-name"
+              name="display_name"
+              autoComplete="name"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+            />
+          </div>
+        </div>
 
-        <label htmlFor="register-name">Họ và tên</label>
-        <input
-          autoComplete="name"
-          id="register-name"
-          name="name"
-          type="text"
-          maxLength={200}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          aria-invalid={Boolean(errors.name)}
-          aria-describedby={errors.name ? "name-error" : undefined}
-          required
-        />
-        {errors.name && <span className="field-error" id="name-error">{errors.name}</span>}
+        <div className="product-auth-field">
+          <label htmlFor="register-password">Mật khẩu</label>
+          <input
+            id="register-password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+          <p className="form-hint">Mật khẩu cần có ít nhất 8 ký tự.</p>
+        </div>
 
-        <label htmlFor="register-password">Mật khẩu</label>
-        <input
-          autoComplete="new-password"
-          id="register-password"
-          name="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          aria-invalid={Boolean(errors.password)}
-          aria-describedby={errors.password ? "password-error" : undefined}
-          required
-        />
-        {errors.password && <span className="field-error" id="password-error">{errors.password}</span>}
+        <div className="product-auth-field">
+          <label htmlFor="register-confirm-password">Xác nhận mật khẩu</label>
+          <input
+            id="register-confirm-password"
+            name="confirm_password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            required
+          />
+        </div>
 
-        {apiError && <p className="form-error" role="alert">{apiError}</p>}
-        <button className="primary-button" type="submit" disabled={isSubmitting}>
+        {error && <p className="form-error" role="alert">{error}</p>}
+
+        <button className="button-primary product-auth-submit" type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
         </button>
+        <p className="product-auth-switch">
+          Đã có tài khoản? <button type="button" onClick={onCancel}>Đăng nhập</button>
+        </p>
       </form>
+    );
+  }
 
-      <p className="form-footer">
-        Đã có tài khoản? <button className="text-button" type="button" onClick={onLogin}>Đăng nhập</button>
-      </p>
-    </section>
+  return (
+    <form className="register-form" onSubmit={(event) => void submit(event)} aria-busy={isSubmitting}>
+      <label htmlFor="register-email">Email</label>
+      <input
+        id="register-email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        required
+      />
+
+      <label htmlFor="register-username">Username <span>(optional)</span></label>
+      <input
+        id="register-username"
+        name="username"
+        autoComplete="username"
+        value={username}
+        onChange={(event) => setUsername(event.target.value)}
+      />
+
+      <label htmlFor="register-name">Display name <span>(optional)</span></label>
+      <input
+        id="register-name"
+        name="display_name"
+        autoComplete="name"
+        value={displayName}
+        onChange={(event) => setDisplayName(event.target.value)}
+      />
+
+      <label htmlFor="register-password">Password</label>
+      <input
+        id="register-password"
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        minLength={8}
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        required
+      />
+      <p className="form-hint">Use at least 8 characters.</p>
+
+      {error && <p className="form-error" role="alert">{error}</p>}
+
+      <div className="form-actions">
+        <button type="button" className="button-secondary" onClick={onCancel} disabled={isSubmitting}>
+          Cancel
+        </button>
+        <button type="submit" className="button-primary" disabled={isSubmitting}>
+          {isSubmitting ? "Creating account…" : "Create account"}
+        </button>
+      </div>
+    </form>
   );
 }
