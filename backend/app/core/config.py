@@ -1,48 +1,81 @@
-from dataclasses import dataclass
-from os import getenv
+from __future__ import annotations
+import hashlib
+import json
+import os
 from pathlib import Path
 from dotenv import load_dotenv
+from dataclasses import dataclass, asdict
 
-_backend_dir = Path(__file__).resolve().parent.parent.parent
-_root_dir = _backend_dir.parent
-if (_root_dir / ".env").exists():
-    load_dotenv(_root_dir / ".env")
-elif (_backend_dir / ".env").exists():
-    load_dotenv(_backend_dir / ".env")
-else:
-    load_dotenv()
+ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env", override=False)
 
+PROFILE_CONDITIONS = {
+    "m0": {"A"},
+    "m1": {"A", "B", "C"},
+    "m2": {"A", "B", "C", "C-P", "C-N", "C-O"},
+    # Engineering-only profile used to test future wiring before a milestone is claimed.
+    "dev": {"A", "B", "C", "C-P", "C-N", "C-O"},
+}
 
 @dataclass(frozen=True)
-class Settings:
-    app_name: str = getenv("APP_NAME", "Multi-Agent RAG Orchestration")
-    app_env: str = getenv("APP_ENV", "development")
-    backend_host: str = getenv("BACKEND_HOST", "127.0.0.1")
-    backend_port: int = int(getenv("BACKEND_PORT", "8000"))
-    database_url: str = getenv("DATABASE_URL", "")
-    ollama_base_url: str = getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    ollama_model: str = getenv("OLLAMA_MODEL", "")
-    cors_origins: str = getenv(
-        "CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
-    )
-    ten_cookie_phien: str = "capone_session"
-    thoi_han_phien_phut: int = 60
-    cookie_phien_an_toan: bool = getenv("SESSION_COOKIE_SECURE", "false").lower() in (
-        "true",
-        "1",
-        "yes",
-    )
-    upload_dir: Path = Path(
-        getenv("UPLOAD_DIR", str(_root_dir / "storage" / "uploads"))
-    )
-    max_upload_size_bytes: int = int(
-        getenv("MAX_UPLOAD_SIZE_BYTES", str(10 * 1024 * 1024))
-    )
-    allowed_extensions: tuple[str, ...] = (".txt", ".md", ".pdf")
-    max_pdf_pages: int = int(getenv("MAX_PDF_PAGES", "100"))
-    max_extracted_chars: int = int(getenv("MAX_EXTRACTED_CHARS", "500000"))
+class RuntimeConfig:
+    implementation_profile: str
+    provider: str
+    local_model: str
+    task_top_k: int
+    planning_top_k: int
+    max_context_tokens: int
+    max_output_tokens: int
+    max_run_tokens: int
+    retry_limit: int
+    retrieval_min_score: float
+    task_plan_max_output_tokens: int = 700
+    # Chỉ dùng cho ô chat sản phẩm; thực nghiệm A/B/C giữ max_output_tokens như cũ.
+    synthesis_max_output_tokens: int = 1800
+    # Ngữ cảnh thực (num_ctx) gửi tới Ollama để không bị cắt âm thầm ở mặc định nhỏ (AI-RT-08 / AI-CTX-01).
+    ollama_num_ctx: int = 4096
 
+    @classmethod
+    def from_env(cls) -> "RuntimeConfig":
+        profile = os.getenv("IMPLEMENTATION_PROFILE", "m0").strip().lower()
+        if profile not in PROFILE_CONDITIONS:
+            raise ValueError(f"Unsupported IMPLEMENTATION_PROFILE={profile}")
+        return cls(
+            implementation_profile=profile,
+            provider=os.getenv("PROVIDER", "fake").strip().lower(),
+            local_model=os.getenv("LOCAL_LLM_MODEL", "qwen3:4b").strip(),
+            task_top_k=max(1, int(os.getenv("TASK_TOP_K", "6"))),
+            planning_top_k=max(1, int(os.getenv("PLANNING_TOP_K", "3"))),
+            max_context_tokens=max(256, int(os.getenv("MAX_CONTEXT_TOKENS", "3000"))),
+            max_output_tokens=max(64, int(os.getenv("MAX_OUTPUT_TOKENS", "700"))),
+            max_run_tokens=max(512, int(os.getenv("MAX_RUN_TOKENS", "12000"))),
+            retry_limit=max(0, int(os.getenv("RETRY_LIMIT", "1"))),
+            retrieval_min_score=max(0.0, float(os.getenv("MIN_RETRIEVAL_SCORE", "0.18"))),
+            task_plan_max_output_tokens=max(
+                64,
+                int(os.getenv("TASK_PLAN_MAX_OUTPUT_TOKENS", "700")),
+            ),
+            synthesis_max_output_tokens=max(
+                64,
+                int(os.getenv("SYNTHESIS_MAX_OUTPUT_TOKENS", "1800")),
+            ),
+            ollama_num_ctx=max(1024, int(os.getenv("OLLAMA_NUM_CTX", "4096"))),
+        )
 
+    def allowed_conditions(self) -> list[str]:
+        return sorted(PROFILE_CONDITIONS[self.implementation_profile])
 
-settings = Settings()
+    def assert_condition(self, condition: str) -> None:
+        if condition not in PROFILE_CONDITIONS[self.implementation_profile]:
+            allowed = ", ".join(self.allowed_conditions())
+            raise ValueError(
+                f"Condition {condition} is not available in profile {self.implementation_profile}. "
+                f"Allowed: {allowed}"
+            )
+
+    def public_dict(self) -> dict:
+        return asdict(self)
+
+    def config_hash(self) -> str:
+        payload = json.dumps(self.public_dict(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
